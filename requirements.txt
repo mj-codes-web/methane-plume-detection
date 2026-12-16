@@ -1,0 +1,10 @@
+torch
+segmentation-models-pytorch
+albumentations
+rasterio
+numpy
+pandas
+scikit-learn
+matplotlib
+tqdm
+requests
