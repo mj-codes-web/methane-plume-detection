@@ -4,10 +4,7 @@ albumentations
 rasterio
 numpy
 pandas
-pyarrow
 scikit-learn
 matplotlib
 tqdm
 requests
-huggingface_hub
-remotezip
