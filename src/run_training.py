@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--workers", type=int, default=0)
     ap.add_argument("--max-batches", type=int, default=None, help="limit batches per epoch (smoke test)")
+    ap.add_argument("--channels", choices=["both", "mag", "wv3"], default="both",
+                    help="input channels: both (8 WV3 + mag1c), mag (mag1c only), wv3 (WV3 only)")
     a = ap.parse_args()
 
     if not torch.cuda.is_available():
@@ -43,12 +45,12 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     torch.manual_seed(a.seed)
 
-    train_dl = DataLoader(StarcopDataset(HERE, a.data_dir, "train", augment=True), batch_size=a.batch_size,
+    train_dl = DataLoader(StarcopDataset(HERE, a.data_dir, "train", augment=True, channels=a.channels), batch_size=a.batch_size,
                           shuffle=True, num_workers=a.workers, pin_memory=True)
-    val_dl = DataLoader(StarcopDataset(HERE, a.data_dir, "validation", augment=False), batch_size=a.batch_size,
+    val_dl = DataLoader(StarcopDataset(HERE, a.data_dir, "validation", augment=False, channels=a.channels), batch_size=a.batch_size,
                         shuffle=False, num_workers=a.workers, pin_memory=True)
 
-    model = build_model().to(device)
+    model = build_model(in_channels={"both": 9, "mag": 1, "wv3": 8}[a.channels]).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=a.epochs)
     scaler = torch.amp.GradScaler("cuda")
@@ -76,7 +78,7 @@ def main():
         improved = m["f1"] > best_f1
         if improved:
             best_f1, best_epoch = m["f1"], epoch + 1
-            torch.save(dict(model=model.state_dict(), thr=thr, epoch=epoch + 1, val=m),
+            torch.save(dict(model=model.state_dict(), thr=thr, epoch=epoch + 1, val=m, channels=a.channels),
                        os.path.join(a.out, "best.pt"))
         torch.save(dict(model=model.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(),
                         scaler=scaler.state_dict(), epoch=epoch, best_f1=best_f1,

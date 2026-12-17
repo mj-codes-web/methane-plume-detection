@@ -1,22 +1,29 @@
 import json
+
 import numpy as np
 import pandas as pd
 import rasterio
 import torch
 from torch.utils.data import Dataset
 
+N_CHANNELS = {"both": 9, "mag": 1, "wv3": 8}
+
 
 class StarcopDataset(Dataset):
-    """STARCOP tiles -> (x, y, valid).
+    """STARCOP tiles -> dict(x, y, valid, id).
 
-    x     : float32 (9, H, W)  8 standardised WV3 bands + 1 transformed mag1c channel
+    x     : float32 (C, H, W); C = 9 for channels="both" (8 standardised WV3 bands + 1 transformed mag1c),
+            1 for "mag" (mag1c only), 8 for "wv3" (WV3 bands only)
     y     : float32 (1, H, W)  binary plume mask (0 outside valid pixels)
     valid : float32 (1, H, W)  1 where the pixel has data, 0 in no-data strips
     """
 
-    def __init__(self, repo, data_dir, split, augment=False):
+    def __init__(self, repo, data_dir, split, augment=False, channels="both"):
+        if channels not in N_CHANNELS:
+            raise ValueError(f"channels must be one of {list(N_CHANNELS)}")
         self.data_dir = data_dir
         self.augment = augment
+        self.channels = channels
         m = pd.read_csv(f"{repo}/configs/manifest.csv")
         self.df = m[m.split == split].reset_index(drop=True)
         st = json.load(open(f"{repo}/configs/norm_stats.json"))
@@ -44,6 +51,10 @@ class StarcopDataset(Dataset):
         mag = np.log1p(np.clip(mag, 0, self.mag_clip)) / np.log1p(self.mag_clip)
 
         x = np.concatenate([wv, mag[None]], axis=0) * valid[None]
+        if self.channels == "mag":
+            x = x[8:9]
+        elif self.channels == "wv3":
+            x = x[:8]
         y = (plume & valid)[None].astype(np.float32)
         v = valid[None].astype(np.float32)
 
