@@ -97,7 +97,7 @@ def run(inp, out, weights=DEFAULT_WEIGHTS, threshold=None, tta=True, min_area=50
 
         n = int(mask.sum())
         tr, crs = prof["transform"], prof.get("crs")
-        px_area = abs(tr.a * tr.e) if (crs is not None and crs.is_projected) else None
+        px_area = abs(tr.determinant) if (crs is not None and crs.is_projected) else None
         rows.append(dict(
             tile=name, plume_pixels=n,
             plume_area_m2=round(n * px_area, 1) if px_area else None,
